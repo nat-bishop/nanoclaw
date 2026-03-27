@@ -32,7 +32,10 @@ const GROUP_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 // In-memory message store for retry decryption — WhatsApp requests resends when
 // the phone can't decrypt a message from a linked device. Without this, retries
 // fail and the phone shows "waiting for this message."
-const MSG_STORE = new Map<string, import('@whiskeysockets/baileys').proto.IMessage>();
+const MSG_STORE = new Map<
+  string,
+  import('@whiskeysockets/baileys').proto.IMessage
+>();
 const MSG_STORE_MAX = 5000;
 
 export interface WhatsAppChannelOpts {
@@ -375,7 +378,9 @@ export class WhatsAppChannel implements Channel {
 
     // Query Baileys' signal repository for the mapping
     try {
-      const pn = await (this.sock.signalRepository as any)?.lidMapping?.getPNForLID(jid);
+      const pn = await (
+        this.sock.signalRepository as any
+      )?.lidMapping?.getPNForLID(jid);
       if (pn) {
         const phoneJid = `${pn.split('@')[0].split(':')[0]}@s.whatsapp.net`;
         this.lidToPhoneMap[lidUser] = phoneJid;
