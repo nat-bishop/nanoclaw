@@ -76,7 +76,7 @@ async function connectSocket(
     },
     printQRInTerminal: false,
     logger,
-    browser: Browsers.macOS('Chrome'),
+    browser: Browsers.windows('Chrome'),
   });
 
   if (usePairingCode && phoneNumber && !state.creds.me) {

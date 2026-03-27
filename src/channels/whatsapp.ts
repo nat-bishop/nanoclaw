@@ -29,6 +29,12 @@ import { registerChannel, ChannelOpts } from './registry.js';
 
 const GROUP_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+// In-memory message store for retry decryption — WhatsApp requests resends when
+// the phone can't decrypt a message from a linked device. Without this, retries
+// fail and the phone shows "waiting for this message."
+const MSG_STORE = new Map<string, import('@whiskeysockets/baileys').proto.IMessage>();
+const MSG_STORE_MAX = 5000;
+
 export interface WhatsAppChannelOpts {
   onMessage: OnInboundMessage;
   onChatMetadata: OnChatMetadata;
@@ -78,7 +84,14 @@ export class WhatsAppChannel implements Channel {
       },
       printQRInTerminal: false,
       logger,
-      browser: Browsers.macOS('Chrome'),
+      browser: Browsers.windows('Chrome'),
+      getMessage: async (key) => {
+        const id = key.id;
+        if (id && MSG_STORE.has(id)) {
+          return MSG_STORE.get(id)!;
+        }
+        return undefined;
+      },
     });
 
     this.sock.ev.on('connection.update', (update) => {
@@ -264,7 +277,14 @@ export class WhatsAppChannel implements Channel {
       return;
     }
     try {
-      await this.sock.sendMessage(jid, { text: prefixed });
+      const sent = await this.sock.sendMessage(jid, { text: prefixed });
+      if (sent?.key?.id && sent.message) {
+        if (MSG_STORE.size >= MSG_STORE_MAX) {
+          const oldest = MSG_STORE.keys().next().value;
+          if (oldest) MSG_STORE.delete(oldest);
+        }
+        MSG_STORE.set(sent.key.id, sent.message);
+      }
       logger.info({ jid, length: prefixed.length }, 'Message sent');
     } catch (err) {
       // If send fails, queue it for retry on reconnect
@@ -383,7 +403,14 @@ export class WhatsAppChannel implements Channel {
       while (this.outgoingQueue.length > 0) {
         const item = this.outgoingQueue.shift()!;
         // Send directly — queued items are already prefixed by sendMessage
-        await this.sock.sendMessage(item.jid, { text: item.text });
+        const sent = await this.sock.sendMessage(item.jid, { text: item.text });
+        if (sent?.key?.id && sent.message) {
+          if (MSG_STORE.size >= MSG_STORE_MAX) {
+            const oldest = MSG_STORE.keys().next().value;
+            if (oldest) MSG_STORE.delete(oldest);
+          }
+          MSG_STORE.set(sent.key.id, sent.message);
+        }
         logger.info(
           { jid: item.jid, length: item.text.length },
           'Queued message sent',
