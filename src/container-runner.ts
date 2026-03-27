@@ -176,12 +176,33 @@ function buildVolumeMounts(
     });
   }
 
+  // Google Calendar credentials directory
+  const gcalDir = path.join(homeDir, '.gcal-mcp');
+  if (fs.existsSync(gcalDir)) {
+    mounts.push({
+      hostPath: gcalDir,
+      containerPath: '/home/node/.gcal-mcp',
+      readonly: false,
+    });
+  }
+  // Google Calendar MCP token store (default location used by @cocal/google-calendar-mcp)
+  const gcalConfigDir = path.join(homeDir, '.config', 'google-calendar-mcp');
+  if (fs.existsSync(gcalConfigDir)) {
+    mounts.push({
+      hostPath: gcalConfigDir,
+      containerPath: '/home/node/.config/google-calendar-mcp',
+      readonly: false, // MCP may need to refresh OAuth tokens
+    });
+  }
+
+
   // Per-group IPC namespace: each group gets its own IPC directory
   // This prevents cross-group privilege escalation via IPC
   const groupIpcDir = resolveGroupIpcPath(group.folder);
   fs.mkdirSync(path.join(groupIpcDir, 'messages'), { recursive: true });
   fs.mkdirSync(path.join(groupIpcDir, 'tasks'), { recursive: true });
   fs.mkdirSync(path.join(groupIpcDir, 'input'), { recursive: true });
+  fs.mkdirSync(path.join(groupIpcDir, 'approvals'), { recursive: true });
   mounts.push({
     hostPath: groupIpcDir,
     containerPath: '/workspace/ipc',

@@ -18,6 +18,7 @@ import fs from 'fs';
 import path from 'path';
 import { query, HookCallback, PreCompactHookInput } from '@anthropic-ai/claude-agent-sdk';
 import { fileURLToPath } from 'url';
+import { canUseTool } from './approval.js';
 
 interface ContainerInput {
   prompt: string;
@@ -408,11 +409,34 @@ async function runQuery(
         'TodoWrite', 'ToolSearch', 'Skill',
         'NotebookEdit',
         'mcp__nanoclaw__*',
-        'mcp__gmail__*',
+        // Gmail — safe (read-only + draft) tools auto-approved
+        'mcp__gmail__read_email',
+        'mcp__gmail__search_emails',
+        'mcp__gmail__list_email_labels',
+        'mcp__gmail__list_filters',
+        'mcp__gmail__get_filter',
+        'mcp__gmail__download_attachment',
+        'mcp__gmail__draft_email',
+        'mcp__gmail__create_label',
+        'mcp__gmail__update_label',
+        'mcp__gmail__get_or_create_label',
+        // Calendar — read-only tools auto-approved
+        'mcp__google-calendar__list-calendars',
+        'mcp__google-calendar__list-events',
+        'mcp__google-calendar__get-event',
+        'mcp__google-calendar__search-events',
+        'mcp__google-calendar__get-freebusy',
+        'mcp__google-calendar__get-current-time',
+        'mcp__google-calendar__list-colors',
+        'mcp__google-calendar__manage-accounts',
+        // Sensitive tools NOT listed here — they fall through to canUseTool:
+        // Gmail: send_email, delete_email, batch_delete_emails, batch_modify_emails,
+        //        modify_email, delete_label, create_filter, create_filter_from_template, delete_filter
+        // Calendar: create-event, update-event, delete-event, respond-to-event
       ],
+      canUseTool,
       env: sdkEnv,
-      permissionMode: 'bypassPermissions',
-      allowDangerouslySkipPermissions: true,
+      permissionMode: 'default',
       settingSources: ['project', 'user'],
       mcpServers: {
         nanoclaw: {
@@ -427,6 +451,13 @@ async function runQuery(
         gmail: {
           command: 'npx',
           args: ['-y', '@gongrzhe/server-gmail-autoauth-mcp'],
+        },
+        'google-calendar': {
+          command: 'npx',
+          args: ['-y', '@cocal/google-calendar-mcp'],
+          env: {
+            GOOGLE_OAUTH_CREDENTIALS: '/home/node/.gcal-mcp/gcp-oauth.keys.json',
+          },
         },
       },
       hooks: {

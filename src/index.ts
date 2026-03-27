@@ -44,6 +44,11 @@ import {
 import { GroupQueue } from './group-queue.js';
 import { resolveGroupFolderPath } from './group-folder.js';
 import { startIpcWatcher } from './ipc.js';
+import {
+  handleButtonResponse,
+  handleTextApproval,
+  startApprovalWatcher,
+} from './approval.js';
 import { findChannel, formatMessages, formatOutbound } from './router.js';
 import {
   restoreRemoteControl,
@@ -571,6 +576,11 @@ async function main(): Promise<void> {
         return;
       }
 
+      // Check if this is a text-based approval response (yes/no/approve/cancel)
+      if (!msg.is_bot_message && handleTextApproval(chatJid, msg.content)) {
+        return; // Handled as approval response, don't store as regular message
+      }
+
       // Sender allowlist drop mode: discard messages from denied senders before storing
       if (!msg.is_from_me && !msg.is_bot_message && registeredGroups[chatJid]) {
         const cfg = loadSenderAllowlist();
@@ -671,6 +681,34 @@ async function main(): Promise<void> {
       }
     },
   });
+  // Wire approval system: button responses and text fallback
+  for (const ch of channels) {
+    if ('onButtonResponse' in ch) {
+      (ch as { onButtonResponse?: (jid: string, buttonId: string) => void }).onButtonResponse =
+        (_jid: string, buttonId: string) => {
+          handleButtonResponse(buttonId);
+        };
+    }
+  }
+
+  startApprovalWatcher({
+    sendButtonsMessage: async (jid, body, buttons) => {
+      const channel = findChannel(channels, jid);
+      if (!channel) throw new Error(`No channel for JID: ${jid}`);
+      if (channel.sendButtonsMessage && buttons.length > 0) {
+        await channel.sendButtonsMessage(jid, body, buttons);
+      } else {
+        await channel.sendMessage(jid, body);
+      }
+    },
+    getChatJidForGroup: (groupFolder: string) => {
+      for (const [jid, group] of Object.entries(registeredGroups)) {
+        if (group.folder === groupFolder) return jid;
+      }
+      return undefined;
+    },
+  });
+
   queue.setProcessMessagesFn(processGroupMessages);
   recoverPendingMessages();
   startMessageLoop().catch((err) => {

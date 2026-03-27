@@ -202,6 +202,16 @@ export class WhatsAppChannel implements Channel {
           // Translate LID JID to phone JID if applicable
           const chatJid = await this.translateJid(rawJid);
 
+          // Handle button responses for approval system
+          if (normalized.buttonsResponseMessage && this.onButtonResponse) {
+            const buttonId =
+              normalized.buttonsResponseMessage.selectedButtonId;
+            if (buttonId) {
+              this.onButtonResponse(chatJid, buttonId);
+              continue; // Don't process as a regular message
+            }
+          }
+
           const timestamp = new Date(
             Number(msg.messageTimestamp) * 1000,
           ).toISOString();
@@ -298,6 +308,43 @@ export class WhatsAppChannel implements Channel {
       );
     }
   }
+
+  async sendButtonsMessage(
+    jid: string,
+    body: string,
+    buttons: { id: string; text: string }[],
+  ): Promise<void> {
+    if (buttons.length === 0) {
+      // Fallback: just send as plain text
+      await this.sendMessage(jid, body);
+      return;
+    }
+
+    if (!this.connected || !this.sock) {
+      // If disconnected, send as plain text fallback
+      await this.sendMessage(jid, body);
+      return;
+    }
+
+    try {
+      await this.sock.sendMessage(jid, {
+        text: body,
+        buttons: buttons.map((b) => ({
+          buttonId: b.id,
+          buttonText: { displayText: b.text },
+          type: 1, // RESPONSE
+        })),
+        headerType: 1, // TEXT
+      } as Parameters<WASocket['sendMessage']>[1]);
+      logger.info({ jid, buttonCount: buttons.length }, 'Buttons message sent');
+    } catch (err) {
+      // Buttons may not work on all WhatsApp versions — fall back to text
+      logger.warn({ jid, err }, 'Buttons failed, sending text fallback');
+      await this.sendMessage(jid, body);
+    }
+  }
+
+  onButtonResponse?: (jid: string, buttonId: string) => void;
 
   isConnected(): boolean {
     return this.connected;

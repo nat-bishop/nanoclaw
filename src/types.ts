@@ -90,6 +90,14 @@ export interface Channel {
   setTyping?(jid: string, isTyping: boolean): Promise<void>;
   // Optional: sync group/chat names from the platform.
   syncGroups?(force: boolean): Promise<void>;
+  // Optional: send interactive buttons message. Channels that support it implement it.
+  sendButtonsMessage?(
+    jid: string,
+    body: string,
+    buttons: { id: string; text: string }[],
+  ): Promise<void>;
+  // Optional: callback for button responses
+  onButtonResponse?: (jid: string, buttonId: string) => void;
 }
 
 // Callback type that channels use to deliver inbound messages
