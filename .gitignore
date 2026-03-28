@@ -25,6 +25,9 @@ groups/global/*
 # Temp files
 .tmp-*
 
+# PID files
+*.pid
+
 # OS
 .DS_Store
 
