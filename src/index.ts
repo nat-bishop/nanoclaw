@@ -684,10 +684,11 @@ async function main(): Promise<void> {
   // Wire approval system: button responses and text fallback
   for (const ch of channels) {
     if ('onButtonResponse' in ch) {
-      (ch as { onButtonResponse?: (jid: string, buttonId: string) => void }).onButtonResponse =
-        (_jid: string, buttonId: string) => {
-          handleButtonResponse(buttonId);
-        };
+      (
+        ch as { onButtonResponse?: (jid: string, buttonId: string) => void }
+      ).onButtonResponse = (_jid: string, buttonId: string) => {
+        handleButtonResponse(buttonId);
+      };
     }
   }
 

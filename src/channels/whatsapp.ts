@@ -204,8 +204,7 @@ export class WhatsAppChannel implements Channel {
 
           // Handle button responses for approval system
           if (normalized.buttonsResponseMessage && this.onButtonResponse) {
-            const buttonId =
-              normalized.buttonsResponseMessage.selectedButtonId;
+            const buttonId = normalized.buttonsResponseMessage.selectedButtonId;
             if (buttonId) {
               this.onButtonResponse(chatJid, buttonId);
               continue; // Don't process as a regular message

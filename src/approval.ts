@@ -47,7 +47,10 @@ export function startApprovalWatcher(deps: ApprovalDeps): void {
     try {
       const groupFolders = fs.readdirSync(ipcBaseDir).filter((f) => {
         try {
-          return fs.statSync(path.join(ipcBaseDir, f)).isDirectory() && f !== 'errors';
+          return (
+            fs.statSync(path.join(ipcBaseDir, f)).isDirectory() &&
+            f !== 'errors'
+          );
         } catch {
           return false;
         }
@@ -75,7 +78,12 @@ export function startApprovalWatcher(deps: ApprovalDeps): void {
                 { groupFolder, requestId: request.requestId },
                 'No chat JID for group, auto-denying approval',
               );
-              writeApprovalResponse(groupFolder, request.requestId, 'deny', 'No chat found for group');
+              writeApprovalResponse(
+                groupFolder,
+                request.requestId,
+                'deny',
+                'No chat found for group',
+              );
               continue;
             }
 
@@ -98,7 +106,11 @@ export function startApprovalWatcher(deps: ApprovalDeps): void {
             } catch (err) {
               // Buttons failed — fall back to text
               logger.warn({ err }, 'Buttons failed, sending text fallback');
-              await deps.sendButtonsMessage(chatJid, `${body}\n\nReply *yes* to approve or *no* to cancel.`, []);
+              await deps.sendButtonsMessage(
+                chatJid,
+                `${body}\n\nReply *yes* to approve or *no* to cancel.`,
+                [],
+              );
             }
 
             logger.info(
@@ -118,7 +130,12 @@ export function startApprovalWatcher(deps: ApprovalDeps): void {
     const now = Date.now();
     for (const [requestId, pending] of pendingApprovals) {
       if (now - pending.timestamp > APPROVAL_TIMEOUT_MS) {
-        writeApprovalResponse(pending.groupFolder, requestId, 'deny', 'Approval timed out');
+        writeApprovalResponse(
+          pending.groupFolder,
+          requestId,
+          'deny',
+          'Approval timed out',
+        );
         pendingApprovals.delete(requestId);
         if (pendingByChat.get(pending.chatJid)?.requestId === requestId) {
           pendingByChat.delete(pending.chatJid);
@@ -163,7 +180,11 @@ export function handleButtonResponse(buttonId: string): void {
   }
 
   const decision = action === 'approve' ? 'approve' : 'deny';
-  writeApprovalResponse(pending.groupFolder, requestId, decision as 'approve' | 'deny');
+  writeApprovalResponse(
+    pending.groupFolder,
+    requestId,
+    decision as 'approve' | 'deny',
+  );
   pendingApprovals.delete(requestId);
   if (pendingByChat.get(pending.chatJid)?.requestId === requestId) {
     pendingByChat.delete(pending.chatJid);
@@ -182,9 +203,17 @@ export function handleTextApproval(chatJid: string, text: string): boolean {
   const normalized = text.trim().toLowerCase();
   let decision: 'approve' | 'deny' | null = null;
 
-  if (['yes', 'y', 'approve', '1', 'ok', 'send', 'send it', 'do it'].includes(normalized)) {
+  if (
+    ['yes', 'y', 'approve', '1', 'ok', 'send', 'send it', 'do it'].includes(
+      normalized,
+    )
+  ) {
     decision = 'approve';
-  } else if (['no', 'n', 'cancel', '2', 'deny', 'stop', 'dont', "don't"].includes(normalized)) {
+  } else if (
+    ['no', 'n', 'cancel', '2', 'deny', 'stop', 'dont', "don't"].includes(
+      normalized,
+    )
+  ) {
     decision = 'deny';
   }
 
@@ -193,6 +222,9 @@ export function handleTextApproval(chatJid: string, text: string): boolean {
   writeApprovalResponse(pending.groupFolder, pending.requestId, decision);
   pendingApprovals.delete(pending.requestId);
   pendingByChat.delete(chatJid);
-  logger.info({ requestId: pending.requestId, decision, chatJid }, 'Text approval response');
+  logger.info(
+    { requestId: pending.requestId, decision, chatJid },
+    'Text approval response',
+  );
   return true;
 }
